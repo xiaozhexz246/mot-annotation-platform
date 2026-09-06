@@ -1,0 +1,2 @@
+import React from 'react';
+export default function ConfirmModal({open,message,onClose}:{open:boolean;message:string;onClose:(ok:boolean)=>void}){if(!open)return null;return <div className="modal-backdrop"><div className="modal app-dialog"><div className="modal-head"><h2>确认操作</h2></div><div className="dialog-body"><p>{message.replace(/\\n/g,'\n')}</p></div><div className="export-actions"><button onClick={()=>onClose(false)}>取消</button><button className="primary" onClick={()=>onClose(true)}>确定</button></div></div></div>}
