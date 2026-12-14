@@ -50,9 +50,11 @@ def parse_mot(text: str) -> dict[str, Any]:
 
 def parse_json(payload: dict[str, Any]) -> dict[str, Any]:
     if "frames" not in payload: raise ValueError("JSON must contain frames")
-    out = {"fps": payload.get("meta", {}).get("fps", payload.get("fps", 25)),
-           "frame_count": payload.get("meta", {}).get("frameCount", len(payload["frames"])),
-           "width": payload.get("meta", {}).get("width", 0), "height": payload.get("meta", {}).get("height", 0), "frames": []}
+    meta = payload.get("meta", {})
+    frame_count = int(meta.get("frameCount", payload.get("frame_count", len(payload["frames"]))))
+    out = {"fps": meta.get("fps", payload.get("fps", 25)),
+           "frame_count": frame_count,
+           "width": meta.get("width", 0), "height": meta.get("height", 0), "frames": []}
     for i, src in enumerate(payload["frames"]):
         anns = []
         entities = src.get("annotations") or src.get("visiblePlayers") or src.get("entities") or []
@@ -60,12 +62,25 @@ def parse_json(payload: dict[str, Any]) -> dict[str, Any]:
             box = e.get("bbox_xyxy")
             if box and len(box) == 4: x, y, w, h = box[0], box[1], box[2]-box[0], box[3]-box[1]
             else: x, y, w, h = e.get("x", 0), e.get("y", 0), e.get("w", e.get("width", 0)), e.get("h", e.get("height", 0))
-            anns.append({"track_id": str(e.get("track_id", e.get("entity_id", e.get("id", "")))), "label_id": str(e.get("label_id", e.get("track_id", e.get("entity_id", e.get("id", ""))))), "category": e.get("category", "ball" if e.get("class_name") == "ball" else "player"), "x": x, "y": y, "w": w, "h": h, "confidence": e.get("confidence", 1)})
-        out["frames"].append({"frame": src.get("frame", src.get("frameIndex", i + 1)), "annotations": anns})
+            annotation = {"track_id": str(e.get("track_id", e.get("entity_id", e.get("id", "")))), "label_id": str(e.get("label_id", e.get("track_id", e.get("entity_id", e.get("id", ""))))), "category": e.get("category", "ball" if e.get("class_name") == "ball" else "player"), "x": x, "y": y, "w": w, "h": h, "confidence": e.get("confidence", 1)}
+            if e.get("fill_method") in ("interpolation", "manual"):
+                annotation["fill_method"] = e["fill_method"]
+            anns.append(annotation)
+        if "frame" in src:
+            frame = int(src["frame"])
+        elif "frameIndex" in src:
+            frame = int(src["frameIndex"])
+        elif "frame_index" in src:
+            frame = int(src["frame_index"]) + 1
+        else:
+            frame = i + 1
+        out["frames"].append({"frame": frame, "annotations": anns})
+        out["frame_count"] = max(out["frame_count"], frame)
+    out["frames"].sort(key=lambda item: item["frame"])
     return out
 
 @app.post("/api/tasks/import")
-async def import_task(video: UploadFile = File(...), mot: UploadFile = File(...), fps: float = Form(25), name: str = Form("")):
+async def import_task(video: UploadFile = File(...), mot: UploadFile = File(...), fps: float | None = Form(None), name: str = Form("")):
     task = uuid.uuid4().hex[:12]; folder = DATA / task; folder.mkdir()
     video_path = folder / (video.filename or "video.mp4"); mot_path = folder / (mot.filename or "annotations.txt")
     video_path.write_bytes(await video.read()); raw = (await mot.read()).decode("utf-8-sig")

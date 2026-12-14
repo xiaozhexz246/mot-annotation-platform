@@ -1,18 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import type { Annotation } from '../types';
 
-type Identity = 'player' | 'ball' | 'referee';
+type Identity = Annotation['category'];
 type TrackInfo = { identity: Identity; team: 'A' | 'B'; include: boolean };
 
 type Props = {
   open: boolean;
   ids: string[];
+  categories?: ReadonlyMap<string, Identity>;
   initial?: Record<string, TrackInfo>;
   onClose: () => void;
   onExport: (info: Record<string, TrackInfo>) => void;
 };
 
-export default function ExportModal({ open, ids, initial, onClose, onExport }: Props) {
-  const defaults = useMemo(() => Object.fromEntries(ids.map(id => [id, initial?.[id] || { identity: 'player' as Identity, team: 'A' as 'A', include: true }])), [ids, initial]) as Record<string, TrackInfo>;
+export default function ExportModal({ open, ids, categories, initial, onClose, onExport }: Props) {
+  const defaults = useMemo(() => Object.fromEntries(ids.map(id => [id, initial?.[id] || { identity: categories?.get(id) || 'player', team: 'A', include: true }])), [ids, categories, initial]) as Record<string, TrackInfo>;
   const [info, setInfo] = useState<Record<string, TrackInfo>>(defaults);
   useEffect(() => { if (open) setInfo(defaults); }, [open, defaults]);
   if (!open) return null;

@@ -1,12 +1,13 @@
 export type Annotation = {
   track_id: string;
   label_id: string;
-  category: 'player' | 'ball';
+  category: 'player' | 'ball' | 'referee';
   x: number;
   y: number;
   w: number;
   h: number;
   confidence?: number;
+  fill_method?: 'interpolation' | 'manual';
 };
 
 export type Frame = { frame: number; annotations: Annotation[] };
